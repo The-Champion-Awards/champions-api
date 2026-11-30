@@ -166,6 +166,22 @@ describe('notFound and errorHandler, through a real request', () => {
     // errorHandler wrapped the string in an Error, so the log has a real error.
     expect(line).toMatchObject({ err: { type: 'Error', message: 'oops' } });
   });
+
+  it("leaves the error out of a 4xx's log line", async () => {
+    const { logger, lines } = captureLogger();
+
+    await request(testApp(undefined, logger)).get('/does-not-exist');
+
+    const line = await vi.waitFor(() => {
+      const found = lines.find((l) => l.res !== undefined);
+      expect(found).toBeDefined();
+      return found;
+    });
+
+    // A 4xx is the client's mistake, not a bug, so no stack trace in the logs.
+    expect(line).toMatchObject({ res: { statusCode: 404 }, msg: 'request completed' });
+    expect(line).not.toHaveProperty('err');
+  });
 });
 
 // Unit test: calls errorHandler directly with stand-in (fake) request and
