@@ -53,9 +53,11 @@ Avoid dual-write and split reads between Supabase and AWS. Supabase stays in pro
 
 Frontend and backend deploy, test, and version independently.
 
-### 3. Database access: _open_
+### 3. Database access: Prisma (not node-pg-migrate + raw SQL)
 
-Prisma vs. node-pg-migrate + raw SQL. Due before phase 1.
+Prisma handles both schema migrations and queries. Most of this API's queries are straightforward reads and writes (profiles, lists, comments, brackets), which is where Prisma works best, and its generated client types every result from the schema, so renaming a column breaks the build instead of failing at runtime. Queries that need hand-written SQL, like the leaderboard aggregation, use Prisma's raw SQL support alongside the generated client. Prisma is also the most widely used ORM for Node and TypeScript. The ORM is open source and runs inside the app; Prisma's paid hosted products aren't needed.
+
+node-pg-migrate with plain `pg` queries was the alternative: every query is visible SQL, with no generated layer in between, but result types would be written by hand and nothing would check them against the tables.
 
 ### 4. Test runner: Vitest (not Jest)
 
