@@ -47,7 +47,7 @@ Numbered in the order they came up. Open ones stay listed until settled.
 
 ### 1. Migration strategy: big-bang rewrite
 
-Avoid dual-write and split reads between Supabase and AWS. Supabase stays in production until a one-time cutover.
+Avoid dual-write and split reads between Supabase and AWS. Supabase stays in production until a one-time switch-over. No data is copied across: the app has no real users yet, so the new database starts empty apart from seed data.
 
 ### 2. Repository layout: separate repo (`champions-api`)
 

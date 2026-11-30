@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Read these first:
 
 - `docs/architecture.md`: target stack and the decisions log. Update it as decisions are made.
-- `docs/supabase-migration.md`: the Supabase tables, RPCs, auth, and storage to replace, plus the cutover plan.
+- `docs/supabase-migration.md`: the Supabase tables, RPCs, auth, and storage to replace, plus the switch-over plan.
 - `_plan/roadmap.md` (gitignored): week-by-week schedule and where the last session left off. Read it at the start of a session and update it at the end.
 
 ## Commands

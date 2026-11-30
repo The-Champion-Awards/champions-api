@@ -1,6 +1,6 @@
 # Supabase Migration
 
-What has to move off Supabase and how the one-time cutover works. See [architecture.md](architecture.md) for the target design and decision 1 (big-bang rewrite) for why there's no incremental migration.
+What has to be replaced from Supabase and how the one-time switch-over works. See [architecture.md](architecture.md) for the target design and decision 1 (big-bang rewrite) for why there's no incremental migration.
 
 ## Current Supabase surface (what has to be replaced)
 
@@ -14,9 +14,11 @@ As of October 2026:
 - **Note:** `category`, `year`, `media_type`, and `get_leaderboard` are referenced as raw strings, not through `supabase.constants.dart`.
 - **Note:** the schema and RPC SQL exist only in Supabase; they are not in version control and must be exported before porting.
 
-## Cutover plan (outline)
+## Switch-over plan (outline)
 
-1. Build and deploy the API against a fresh RDS database.
-2. One-time migration script copies Supabase data into RDS, including `auth.users` bcrypt password hashes so users keep their passwords.
-3. Release a Flutter build pointing at the new API.
-4. Raise `min_app_version` in Supabase's `app_config` so clients still on Supabase are prompted to update.
+No data is migrated. The app has no real users yet, so nothing is copied from Supabase (no rows, password hashes, or avatar files), and the app can be offline during the switch.
+
+1. Build and deploy the API against a fresh RDS database, created by the migrations and seeded with the reference data the app needs (years, categories, app config).
+2. Release a Flutter build pointing at the new API.
+3. Raise `min_app_version` in Supabase's `app_config` so any installs still on Supabase are prompted to update.
+4. Shut Supabase down.
