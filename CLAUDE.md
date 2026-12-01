@@ -22,6 +22,9 @@ Node 24 is pinned in `.nvmrc`; run `nvm use` first (the machine default may be o
 - `npm test` / `npm run test:watch`: Vitest + Supertest; tests live next to the code as `*.test.ts`
 - `npm run lint` / `npm run lint:fix`: ESLint with type-aware `typescript-eslint` strict rules
 - `npm run format` / `npm run format:check`: Prettier
+- `npm run db:generate`: generate the Prisma client into `src/generated/prisma/` (gitignored); run after `npm install` and after pulling schema changes, or typecheck fails
+- `npm run db:migrate -- --name <change>`: after editing `prisma/schema.prisma`, create a migration in `prisma/migrations/` and apply it to the local database
+- `npm run db:deploy`: apply pending migrations without creating new ones (CI and production)
 
 TypeScript is strict ESM (`module: NodeNext`), so relative imports need the `.js` extension, e.g. `import { app } from './app.js'`.
 
@@ -32,7 +35,9 @@ PostgreSQL 17 (matching production on AWS RDS), reached through `DATABASE_URL` i
 - **Docker:** `docker compose up -d` starts it from `docker-compose.yml` with a `champions` database; the default `DATABASE_URL` in `.env.example` already matches. Stop with `docker compose down` (add `-v` to wipe the data).
 - **Postgres.app** (for Macs too old for current Docker Desktop, like the main dev machine): create a PostgreSQL 17 server and click Initialize, run `createdb champions` once, and set `DATABASE_URL=postgres://<your Mac username>@localhost:5432/champions` (no password). Its command-line tools are in `/Applications/Postgres.app/Contents/Versions/17/bin`.
 
-CI starts its own Postgres 17 container for every run (`services:` in `.github/workflows/ci.yml`), set up like `docker-compose.yml`; keep the two in sync.
+CI starts its own Postgres 17 container for every run (`services:` in `.github/workflows/ci.yml`), set up like `docker-compose.yml`; keep the two in sync. CI applies every migration to that empty database.
+
+The schema lives in `prisma/schema.prisma` (Prisma, decision 3); `prisma7.config.ts` loads `.env` with Node's built-in loader, since the Prisma CLI doesn't. Table and column names stay snake_case, mapped to camelCase with `@map`/`@@map`. Commit each generated migration; never edit one that has been merged.
 
 ## The Flutter client
 
