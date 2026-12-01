@@ -5,7 +5,8 @@ import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  { ignores: ['dist/', 'coverage/'] },
+  // src/generated/ is Prisma's generated client (`npm run db:generate`)
+  { ignores: ['dist/', 'coverage/', 'src/generated/'] },
   eslint.configs.recommended,
   // Type-aware rules: catch floating promises, unsafe `any`, misused async, etc.
   tseslint.configs.strictTypeChecked,
@@ -13,7 +14,7 @@ export default defineConfig(
   {
     languageOptions: {
       parserOptions: {
-        projectService: { allowDefaultProject: ['*.js'] },
+        projectService: { allowDefaultProject: ['*.js', 'prisma7.config.ts'] },
         tsconfigRootDir: import.meta.dirname,
       },
     },
