@@ -22,6 +22,9 @@ The original target stack, kept as specified. Where the build differs, the reaso
 ## Code structure
 
 ```
+prisma/
+  schema.prisma    the database schema: one model per table
+  migrations/      generated SQL, one folder per change, applied in order
 src/
   server.ts        starts the HTTP server and handles graceful shutdown
   config.ts        reads environment variables and validates them with zod at startup
@@ -33,6 +36,7 @@ src/
   services/        business logic; no HTTP or SQL
   repositories/    data access; the only layer that talks to Postgres
   test-helpers/    shared test utilities (e.g. a logger that captures lines); not in the build
+  generated/       Prisma's generated client (`npm run db:generate`); gitignored
 ```
 
 A request flows `route → service → repository → database` and back. Each layer only calls the one below it, so business rules can be tested without HTTP, and queries can change without touching routes.

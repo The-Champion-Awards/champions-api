@@ -1,0 +1,27 @@
+// Database schema: one model per table. Edit this file, then run
+// `npm run db:migrate -- --name <change>` to generate and apply a migration.
+// Docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  // Match the app: native ES modules with `.js` import extensions (NodeNext).
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Table and column names stay snake_case in the database (as in Supabase);
+// @map/@@map let the TypeScript side use camelCase.
+
+/// An awards year. The latest year is the current one.
+model Year {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  year      Int      @unique
+
+  @@map("year")
+}

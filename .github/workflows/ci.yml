@@ -57,10 +57,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Nothing uses the database yet; this proves it started and is reachable,
-      # so later database tests can rely on it.
       - name: Check database is reachable
         run: pg_isready --dbname="$DATABASE_URL"
+
+      # The Prisma client is generated code (gitignored); typecheck needs it.
+      - name: Generate Prisma client
+        run: npm run db:generate
+
+      # Applies every migration to the empty CI database, so a broken
+      # migration fails here before it can reach production.
+      - name: Apply database migrations
+        run: npm run db:deploy
 
       - name: Typecheck
         run: npm run typecheck
