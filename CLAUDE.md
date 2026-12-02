@@ -19,7 +19,7 @@ Node 24 is pinned in `.nvmrc`; run `nvm use` first (the machine default may be o
 - `npm run dev`: run `src/server.ts` with reload on save (tsx); loads `.env` if present and serves on `PORT` (default 3000)
 - `npm run build` / `npm start`: compile to `dist/` (via `tsconfig.build.json`, which skips tests) and run it, loading `.env` if present
 - `npm run typecheck`: TypeScript check without emitting (includes tests)
-- `npm test` / `npm run test:watch`: Vitest + Supertest; tests live next to the code as `*.test.ts`
+- `npm test` / `npm run test:watch`: Vitest + Supertest; tests live next to the code as `*.test.ts`. Two Vitest projects (`vitest.config.ts`): `unit` (parallel, no database) and `db` (`*.db.test.ts`, one file at a time, against a `<name>_test` database derived from `DATABASE_URL`, created and migrated automatically; `useTestDatabase()` empties every table before each test). Run one with `npx vitest run --project db`
 - `npm run lint` / `npm run lint:fix`: ESLint with type-aware `typescript-eslint` strict rules
 - `npm run format` / `npm run format:check`: Prettier
 - `npm run db:generate`: generate the Prisma client into `src/generated/prisma/` (gitignored); run after `npm install` and after pulling schema changes, or typecheck fails
