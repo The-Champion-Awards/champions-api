@@ -29,6 +29,7 @@ src/
   server.ts        starts the HTTP server and handles graceful shutdown
   config.ts        reads environment variables and validates them with zod at startup
   logger.ts        builds the pino logger from config
+  db.ts            builds the Prisma client for DATABASE_URL
   app.ts           builds the Express app (middleware + routes); no listening, so tests can import it
   http-error.ts    HttpError: thrown by routes to send a specific error status and message
   middleware/      cross-cutting request handling, e.g. the 404 and error handlers
@@ -44,6 +45,8 @@ A request flows `route → service → repository → database` and back. Each l
 Configuration comes only from environment variables, never hardcoded values. `config.ts` validates them once at startup and the app refuses to start if any are missing or invalid, so a bad deploy fails immediately with a clear message. Locally, `npm run dev` and `npm start` load them from a gitignored `.env` file (copied from `.env.example`); in production the platform sets them directly.
 
 Tests sit next to the code they cover (`health.routes.ts` → `health.routes.test.ts`). `tsconfig.build.json` leaves them and `test-helpers/` out of `dist/`.
+
+Tests that need Postgres are named `*.db.test.ts` and run against a separate test database: `champions` → `champions_test`, so they can never empty the dev database. Before they start, Vitest's global setup creates it if needed and applies every migration. Each test starts with empty tables, and the files run one at a time so one file's cleanup can't remove rows another is using. Everything else runs in parallel with no database.
 
 ## Decisions
 
