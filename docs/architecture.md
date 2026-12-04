@@ -87,3 +87,9 @@ Routes throw `HttpError` for errors meant for the client; Express's own client e
 ### 8. Local database: Docker Compose, with Postgres.app as an alternative
 
 `docker-compose.yml` runs PostgreSQL 17, the version production will run on RDS, so anyone can start the database with one command. The main development Mac can't run current Docker Desktop (its macOS 13 support has ended), so it uses Postgres.app instead; both are real Postgres 17 reached through `DATABASE_URL`, so the app can't tell the difference. CI always runs Postgres in Docker, so the containerized setup is still exercised on every PR.
+
+### 9. RPC logic: TypeScript services by default, SQL for heavy aggregation
+
+The client calls 13 Supabase RPCs, Postgres functions that hold logic such as saving a list or deleting an account. Each becomes a TypeScript service function that queries through Prisma, so the logic lives in `src/` next to the routes that use it, is tested with Vitest like any other code, and is typed against the schema. The exception is work that crunches many rows, like ranking every user for the leaderboard: that stays as hand-written SQL run through Prisma's raw SQL support, so Postgres does it in one pass instead of the app loading every row. The question for each RPC is whether it is mostly rules (TypeScript) or mostly aggregation (SQL).
+
+Keeping all 13 as SQL functions called from the API was the alternative: less to rewrite, but the logic would stay in the database, out of sight of the code that depends on it, and harder to test and debug.
