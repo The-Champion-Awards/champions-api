@@ -28,6 +28,9 @@ model Year {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   year      Int      @unique
 
+  // Relations (not columns)
+  contenders Contender[]
+
   @@map("year")
 }
 
@@ -58,7 +61,8 @@ model Category {
   searchType   String   @map("search_type")
 
   // Relations (not columns)
-  mediaType MediaType @relation(fields: [mediaTypeId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  mediaType  MediaType   @relation(fields: [mediaTypeId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  contenders Contender[]
 
   @@map("category")
 }
@@ -79,9 +83,10 @@ model Media {
   mediaTypeId String   @map("media_type_id") @db.Uuid
 
   // Relations (not columns)
-  mediaType MediaType  @relation(fields: [mediaTypeId], references: [id], onUpdate: Cascade, onDelete: Restrict)
-  movies    Movie[]
-  tvSeasons TvSeason[]
+  mediaType  MediaType   @relation(fields: [mediaTypeId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  movies     Movie[]
+  tvSeasons  TvSeason[]
+  contenders Contender[]
 
   @@map("media")
 }
@@ -129,5 +134,33 @@ model Person {
   name        String
   profilePath String?  @map("profile_path")
 
+  // Relations (not columns)
+  contenders Contender[]
+
   @@map("person")
+}
+
+/// A nominee: a movie or TV season (and, in acting categories, a person) up
+/// for a category in a given year.
+///
+/// The migration also adds two partial unique indexes, written by hand because
+/// Prisma's schema can't express them: `contender_unique_film` (one row per
+/// media, category, and year when there's no person) and
+/// `contender_unique_actor` (one row per media, category, year, and person).
+model Contender {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  yearId     String   @map("year_id") @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  mediaId    String   @map("media_id") @db.Uuid
+  personId   String?  @map("person_id") @db.Uuid
+
+  // Relations (not columns)
+  year     Year     @relation(fields: [yearId], references: [id], onUpdate: Cascade, onDelete: Restrict, map: "contender_season_id_fkey")
+  category Category @relation(fields: [categoryId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  media    Media    @relation(fields: [mediaId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  // Supabase sets no ON UPDATE/ON DELETE here, so Postgres's default applies.
+  person   Person?  @relation(fields: [personId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+
+  @@map("contender")
 }
