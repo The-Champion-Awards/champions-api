@@ -39,6 +39,7 @@ model MediaType {
 
   // Relations (not columns)
   categories Category[]
+  media      Media[]
 
   @@map("media_type")
 }
@@ -68,4 +69,65 @@ model AppConfig {
   value String
 
   @@map("app_config")
+}
+
+/// A shared parent row for every movie and TV season, so other tables can
+/// point at "a movie or a TV season" through one `mediaId`.
+model Media {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  mediaTypeId String   @map("media_type_id") @db.Uuid
+
+  // Relations (not columns)
+  mediaType MediaType  @relation(fields: [mediaTypeId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  movies    Movie[]
+  tvSeasons TvSeason[]
+
+  @@map("media")
+}
+
+/// A movie's details from TMDB.
+model Movie {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tmdbId      String   @map("tmdb_id")
+  title       String
+  releaseDate DateTime @map("release_date") @db.Date
+  posterPath  String?  @map("poster_path")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  mediaId     String   @map("media_id") @db.Uuid
+
+  // Relations (not columns)
+  media Media @relation(fields: [mediaId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+
+  @@map("movie")
+}
+
+/// One season of a TV show, with details from TMDB.
+model TvSeason {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  mediaId      String   @map("media_id") @db.Uuid
+  tmdbShowId   String   @map("tmdb_show_id")
+  showName     String   @map("show_name")
+  tmdbId       String   @unique @map("tmdb_id")
+  seasonNumber Int      @map("season_number")
+  airDate      DateTime @map("air_date") @db.Date
+  posterPath   String?  @map("poster_path")
+
+  // Relations (not columns)
+  // Supabase sets no ON UPDATE/ON DELETE here, so Postgres's default applies.
+  media Media @relation(fields: [mediaId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+
+  @@map("tv_season")
+}
+
+/// An actor or other person from TMDB, for categories where a pick is a person.
+model Person {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  tmdbId      String   @unique @map("tmdb_id")
+  name        String
+  profilePath String?  @map("profile_path")
+
+  @@map("person")
 }
