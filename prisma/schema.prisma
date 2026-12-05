@@ -16,6 +16,11 @@ datasource db {
 
 // Table and column names stay snake_case in the database (as in Supabase);
 // @map/@@map let the TypeScript side use camelCase.
+//
+// In each model, columns come first. Fields under "Relations (not columns)"
+// have another model as their type: they are not stored in the table, but let
+// queries fetch linked rows (`include`). A @relation(...) on one of them also
+// creates the foreign key on the column it names.
 
 /// An awards year. The latest year is the current one.
 model Year {
@@ -24,4 +29,43 @@ model Year {
   year      Int      @unique
 
   @@map("year")
+}
+
+/// What a category covers, e.g. "movie" or "tv".
+model MediaType {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  name      String
+
+  // Relations (not columns)
+  categories Category[]
+
+  @@map("media_type")
+}
+
+/// An award category, like "Best Picture". Users rank `userListSize` picks in
+/// it; its brackets start with `bracketSize` contenders.
+model Category {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  name         String
+  userListSize Int      @map("user_list_size")
+  bracketSize  Int      @map("bracket_size")
+  mediaTypeId  String   @map("media_type_id") @db.Uuid
+  sortOrder    Int?     @map("sort_order")
+  /// What a pick is searched by, e.g. "person" for acting categories.
+  searchType   String   @map("search_type")
+
+  // Relations (not columns)
+  mediaType MediaType @relation(fields: [mediaTypeId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+
+  @@map("category")
+}
+
+/// App-wide settings as key/value pairs, e.g. `min_app_version`.
+model AppConfig {
+  key   String @id
+  value String
+
+  @@map("app_config")
 }
