@@ -1,0 +1,25 @@
+{
+  "version": "0.2",
+  "language": "en",
+  "useGitignore": true,
+  "ignorePaths": ["package-lock.json"],
+  "ignoreRegExpList": ["/\\/Users\\/[^/\\s]+/g"],
+  "words": [
+    "createdb",
+    "datname",
+    "dbgenerated",
+    "dbname",
+    "fkey",
+    "healthcheck",
+    "isready",
+    "nvmrc",
+    "pkey",
+    "schemaname",
+    "sslmode",
+    "Supa",
+    "Supabase",
+    "tablename",
+    "Timestamptz",
+    "TMDB"
+  ]
+}
