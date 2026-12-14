@@ -22,6 +22,31 @@ datasource db {
 // queries fetch linked rows (`include`). A @relation(...) on one of them also
 // creates the foreign key on the column it names.
 
+/// What a user may do. Admins can also use the admin dashboard's routes.
+enum UserRole {
+  user
+  admin
+
+  @@map("user_role")
+}
+
+/// Someone who can sign in. Replaces Supabase's built-in `auth.users`, so this
+/// is the one table not copied from Supabase. Named `users` because `user` is
+/// a reserved word in Postgres. Sign-up stores `email` in lowercase, so the
+/// unique rule also stops the same address in different case.
+model User {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email        String   @unique
+  /// A bcrypt hash, never the password itself.
+  passwordHash String   @map("password_hash")
+  role         UserRole @default(user)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  /// Set by Prisma on every update made through it, not by the database.
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("users")
+}
+
 /// An awards year. The latest year is the current one.
 model Year {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
