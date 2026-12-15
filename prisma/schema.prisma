@@ -30,6 +30,15 @@ enum UserRole {
   @@map("user_role")
 }
 
+/// Why a user reported a comment.
+enum ReportReason {
+  spam
+  harassment
+  inappropriate
+
+  @@map("report_reason")
+}
+
 /// Someone who can sign in. Replaces Supabase's built-in `auth.users`, so this
 /// is the one table not copied from Supabase. Named `users` because `user` is
 /// a reserved word in Postgres. Sign-up stores `email` in lowercase, so the
@@ -45,8 +54,11 @@ model User {
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   // Relations (not columns)
-  account         Account?
-  featureRequests FeatureRequest[]
+  account          Account?
+  featureRequests  FeatureRequest[]
+  comments         Comment[]
+  commentReactions CommentReaction[]
+  commentReports   CommentReport[]
 
   @@map("users")
 }
@@ -98,6 +110,7 @@ model Category {
   userLists   UserList[]
   leaderboard Leaderboard[]
   brackets    Bracket[]
+  comments    Comment[]
 
   @@map("category")
 }
@@ -397,4 +410,81 @@ model BracketVote {
   votedFor BracketItem  @relation(fields: [votedForId], references: [id], onUpdate: Cascade, onDelete: Cascade)
 
   @@map("bracket_vote")
+}
+
+/// A comment on a category's discussion for one year, or a reply to another
+/// comment (`parentId`). A comment with replies is soft-deleted (`deletedAt`
+/// set, body kept, so its replies stay in place); one without replies is
+/// removed. Supabase's `smart_delete_comment` decides which.
+///
+/// `year` is the year's number (e.g. 2026), not a link to the `year` table,
+/// as in Supabase. Supabase also had a trigger, `check_parent_not_deleted`,
+/// refusing replies to a deleted comment; that check moves to the comments
+/// service (decision 9), so it isn't in the database.
+model Comment {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  categoryId String    @map("category_id") @db.Uuid
+  year       Int
+  /// Empty once the author's user is deleted; the comment stays.
+  userId     String?   @map("user_id") @db.Uuid
+  parentId   String?   @map("parent_id") @db.Uuid
+  body       String
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  /// Set when the comment is edited; empty if it never was.
+  updatedAt  DateTime? @map("updated_at") @db.Timestamptz
+  /// Set when the comment is deleted but kept for its replies.
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations (not columns)
+  // Supabase sets no ON UPDATE/ON DELETE here, so Postgres's default applies.
+  category  Category          @relation(fields: [categoryId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  // Supabase links to auth.users; ours links to users. ON UPDATE keeps the default.
+  user      User?             @relation(fields: [userId], references: [id], onUpdate: NoAction, onDelete: SetNull)
+  // ON UPDATE keeps Postgres's default, as in Supabase.
+  parent    Comment?          @relation("CommentReplies", fields: [parentId], references: [id], onUpdate: NoAction, onDelete: Cascade)
+  replies   Comment[]         @relation("CommentReplies")
+  reactions CommentReaction[]
+  reports   CommentReport[]
+
+  @@index([categoryId, year, createdAt(sort: Desc)], map: "idx_comments_category_year_created")
+  @@index([parentId, createdAt], map: "idx_comments_parent_created")
+  @@map("comments")
+}
+
+/// A user's like or dislike on a comment, at most one per user per comment.
+model CommentReaction {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  commentId String   @map("comment_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  /// True for a like, false for a dislike.
+  isLike    Boolean  @map("is_like")
+
+  // Relations (not columns)
+  // ON UPDATE keeps Postgres's default, as in Supabase.
+  comment Comment @relation(fields: [commentId], references: [id], onUpdate: NoAction, onDelete: Cascade)
+  // Supabase links to auth.users with no ON UPDATE/ON DELETE; ours links to users.
+  user    User    @relation(fields: [userId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+
+  @@unique([commentId, userId])
+  @@map("comment_reactions")
+}
+
+/// A user's report of a comment for moderation, at most one per user per
+/// comment.
+model CommentReport {
+  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  commentId String       @map("comment_id") @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  reason    ReportReason
+
+  // Relations (not columns)
+  // ON UPDATE keeps Postgres's default, as in Supabase.
+  comment Comment @relation(fields: [commentId], references: [id], onUpdate: NoAction, onDelete: Cascade)
+  // Supabase links to auth.users with no ON UPDATE/ON DELETE; ours links to users.
+  user    User    @relation(fields: [userId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+
+  @@unique([commentId, userId])
+  @@map("comment_reports")
 }
