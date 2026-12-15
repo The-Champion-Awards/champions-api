@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { useTestDatabase } from './test-helpers/test-database.js';
+import { useTestDatabase } from '../test-helpers/test-database.js';
 
 const prisma = useTestDatabase();
 
