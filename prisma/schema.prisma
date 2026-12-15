@@ -61,6 +61,7 @@ model Year {
   contenders  Contender[]
   userLists   UserList[]
   leaderboard Leaderboard[]
+  brackets    Bracket[]
 
   @@map("year")
 }
@@ -96,6 +97,7 @@ model Category {
   contenders  Contender[]
   userLists   UserList[]
   leaderboard Leaderboard[]
+  brackets    Bracket[]
 
   @@map("category")
 }
@@ -196,6 +198,7 @@ model Contender {
   person           Person?        @relation(fields: [personId], references: [id], onUpdate: NoAction, onDelete: NoAction)
   userListItems    UserListItem[]
   leaderboardEntry Leaderboard?
+  bracketItems     BracketItem[]
 
   @@map("contender")
 }
@@ -211,8 +214,9 @@ model Account {
 
   // Relations (not columns)
   // Supabase sets no ON UPDATE/ON DELETE here, so Postgres's default applies.
-  user      User       @relation(fields: [userId], references: [id], onUpdate: NoAction, onDelete: NoAction)
-  userLists UserList[]
+  user         User          @relation(fields: [userId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  userLists    UserList[]
+  bracketVotes BracketVote[]
 
   @@map("accounts")
 }
@@ -293,4 +297,104 @@ model FeatureRequest {
   user User @relation(fields: [userId], references: [id], onUpdate: NoAction, onDelete: Cascade)
 
   @@map("feature_requests")
+}
+
+/// A knockout tournament for one category in one year: contenders meet two at
+/// a time, users vote, and each match's winner moves on.
+model Bracket {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  categoryId String   @map("category_id") @db.Uuid
+  yearId     String   @map("year_id") @db.Uuid
+
+  // Relations (not columns)
+  category Category       @relation(fields: [categoryId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  year     Year           @relation(fields: [yearId], references: [id], onUpdate: Cascade, onDelete: Restrict, map: "bracket_season_id_fkey")
+  rounds   BracketRound[]
+  items    BracketItem[]
+  matches  BracketMatch[]
+
+  @@map("bracket")
+}
+
+/// A contender entered in a bracket, with its seed (1 is the top seed).
+/// Matches and votes point here, not at `contender`.
+model BracketItem {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  bracketId   String   @map("bracket_id") @db.Uuid
+  contenderId String   @map("contender_id") @db.Uuid
+  seed        Int
+
+  // Relations (not columns)
+  bracket         Bracket        @relation(fields: [bracketId], references: [id], onUpdate: Cascade, onDelete: Cascade)
+  contender       Contender      @relation(fields: [contenderId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  matchesAsFirst  BracketMatch[] @relation("MatchContender1")
+  matchesAsSecond BracketMatch[] @relation("MatchContender2")
+  matchesWon      BracketMatch[] @relation("MatchWinner")
+  votesReceived   BracketVote[]
+
+  @@map("bracket_item")
+}
+
+/// One head-to-head match in a round. The two sides stay empty until earlier
+/// matches decide them, and `winnerId` until voting ends.
+model BracketMatch {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  bracketId      String   @map("bracket_id") @db.Uuid
+  bracketRoundId String   @map("bracket_round_id") @db.Uuid
+  /// The next-round match this match's winner moves on to; empty for the final.
+  parentMatchId  String?  @map("parent_match_id") @db.Uuid
+  contender1Id   String?  @map("contender1_id") @db.Uuid
+  contender2Id   String?  @map("contender2_id") @db.Uuid
+  winnerId       String?  @map("winner_id") @db.Uuid
+
+  // Relations (not columns)
+  // A table can link to the same table more than once (three links to
+  // bracket_item, and one to itself), so each pair of fields is named.
+  bracket      Bracket        @relation(fields: [bracketId], references: [id], onUpdate: Cascade, onDelete: Cascade)
+  round        BracketRound   @relation(fields: [bracketRoundId], references: [id], onUpdate: Cascade, onDelete: Cascade)
+  parentMatch  BracketMatch?  @relation("MatchParent", fields: [parentMatchId], references: [id], onUpdate: Cascade, onDelete: SetNull)
+  childMatches BracketMatch[] @relation("MatchParent")
+  contender1   BracketItem?   @relation("MatchContender1", fields: [contender1Id], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  contender2   BracketItem?   @relation("MatchContender2", fields: [contender2Id], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  winner       BracketItem?   @relation("MatchWinner", fields: [winnerId], references: [id], onUpdate: Cascade, onDelete: SetNull)
+  votes        BracketVote[]
+
+  @@map("bracket_match")
+}
+
+/// One round of a bracket, open for voting from `startDate` to `endDate`.
+model BracketRound {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  bracketId   String   @map("bracket_id") @db.Uuid
+  roundNumber Int      @map("round_number")
+  startDate   DateTime @map("start_date") @db.Timestamptz
+  endDate     DateTime @map("end_date") @db.Timestamptz
+
+  // Relations (not columns)
+  bracket Bracket        @relation(fields: [bracketId], references: [id], onUpdate: Cascade, onDelete: Cascade)
+  matches BracketMatch[]
+
+  @@map("bracket_round")
+}
+
+/// One user's vote in one match. Nothing stops a second vote by the same user
+/// in the same match: Supabase has no unique rule for it.
+model BracketVote {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  bracketMatchId String   @map("bracket_match_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  votedForId     String   @map("voted_for_id") @db.Uuid
+
+  // Relations (not columns)
+  match    BracketMatch @relation(fields: [bracketMatchId], references: [id], onUpdate: Cascade, onDelete: Cascade)
+  // Links to `accounts`, not `users`, as in Supabase.
+  account  Account      @relation(fields: [userId], references: [userId], onUpdate: Cascade, onDelete: Cascade)
+  votedFor BracketItem  @relation(fields: [votedForId], references: [id], onUpdate: Cascade, onDelete: Cascade)
+
+  @@map("bracket_vote")
 }
