@@ -44,6 +44,10 @@ model User {
   /// Set by Prisma on every update made through it, not by the database.
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
+  // Relations (not columns)
+  account         Account?
+  featureRequests FeatureRequest[]
+
   @@map("users")
 }
 
@@ -54,7 +58,9 @@ model Year {
   year      Int      @unique
 
   // Relations (not columns)
-  contenders Contender[]
+  contenders  Contender[]
+  userLists   UserList[]
+  leaderboard Leaderboard[]
 
   @@map("year")
 }
@@ -86,8 +92,10 @@ model Category {
   searchType   String   @map("search_type")
 
   // Relations (not columns)
-  mediaType  MediaType   @relation(fields: [mediaTypeId], references: [id], onUpdate: Cascade, onDelete: Restrict)
-  contenders Contender[]
+  mediaType   MediaType     @relation(fields: [mediaTypeId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  contenders  Contender[]
+  userLists   UserList[]
+  leaderboard Leaderboard[]
 
   @@map("category")
 }
@@ -181,11 +189,108 @@ model Contender {
   personId   String?  @map("person_id") @db.Uuid
 
   // Relations (not columns)
-  year     Year     @relation(fields: [yearId], references: [id], onUpdate: Cascade, onDelete: Restrict, map: "contender_season_id_fkey")
-  category Category @relation(fields: [categoryId], references: [id], onUpdate: Cascade, onDelete: Restrict)
-  media    Media    @relation(fields: [mediaId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  year             Year           @relation(fields: [yearId], references: [id], onUpdate: Cascade, onDelete: Restrict, map: "contender_season_id_fkey")
+  category         Category       @relation(fields: [categoryId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  media            Media          @relation(fields: [mediaId], references: [id], onUpdate: Cascade, onDelete: Restrict)
   // Supabase sets no ON UPDATE/ON DELETE here, so Postgres's default applies.
-  person   Person?  @relation(fields: [personId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  person           Person?        @relation(fields: [personId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  userListItems    UserListItem[]
+  leaderboardEntry Leaderboard?
 
   @@map("contender")
+}
+
+/// A user's public profile. Its primary key is also its link to `users`, so
+/// each user has at most one account. Sign-up creates it (in Supabase, the
+/// `handle_new_user` trigger did).
+model Account {
+  userId      String   @id @map("user_id") @db.Uuid
+  displayName String?  @map("display_name")
+  avatarUrl   String?  @map("avatar_url")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations (not columns)
+  // Supabase sets no ON UPDATE/ON DELETE here, so Postgres's default applies.
+  user      User       @relation(fields: [userId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  userLists UserList[]
+
+  @@map("accounts")
+}
+
+/// A user's ranked picks in one category for one year.
+///
+/// `updatedAt` is not updated by itself: saving a list must set it, as
+/// Supabase's `save_user_list` does.
+model UserList {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  isPublic   Boolean  @default(true) @map("is_public")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz
+  yearId     String   @map("year_id") @db.Uuid
+
+  // Relations (not columns)
+  // Links to `accounts`, not `users`, as in Supabase.
+  account  Account        @relation(fields: [userId], references: [userId], onUpdate: Cascade, onDelete: Cascade, map: "user_list_user_id_fkey1")
+  category Category       @relation(fields: [categoryId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  year     Year           @relation(fields: [yearId], references: [id], onUpdate: Cascade, onDelete: Restrict, map: "user_list_season_id_fkey")
+  items    UserListItem[]
+
+  @@unique([userId, categoryId, yearId], map: "user_list_user_category_season_unique")
+  // Without year_id, so a user gets one list per category across all years:
+  // a likely bug that will block next year's lists. Copied as is from
+  // Supabase; to be dropped in a later migration.
+  @@unique([userId, categoryId], map: "user_lists_user_type_unique")
+  @@index([userId], map: "user_lists_user_id_idx")
+  @@map("user_list")
+}
+
+/// One ranked pick in a user's list.
+model UserListItem {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userListId  String   @map("user_list_id") @db.Uuid
+  contenderId String   @map("contender_id") @db.Uuid
+  rank        Int
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations (not columns)
+  userList  UserList  @relation(fields: [userListId], references: [id], onUpdate: Cascade, onDelete: Cascade)
+  contender Contender @relation(fields: [contenderId], references: [id], onUpdate: Cascade, onDelete: Cascade)
+
+  @@unique([userListId, contenderId], map: "user_list_items_unique_movie_per_list")
+  @@index([userListId, rank], map: "user_list_items_list_rank_idx")
+  @@map("user_list_item")
+}
+
+/// A contender's total points from every user's list, one row per contender.
+/// Supabase's `save_user_list` recalculates it on every save.
+model Leaderboard {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  contenderId String   @unique(map: "leaderboard_contender_id_unique") @map("contender_id") @db.Uuid
+  yearId      String   @map("year_id") @db.Uuid
+  categoryId  String   @map("category_id") @db.Uuid
+  points      Int
+
+  // Relations (not columns)
+  contender Contender @relation(fields: [contenderId], references: [id], onUpdate: Cascade, onDelete: Cascade)
+  year      Year      @relation(fields: [yearId], references: [id], onUpdate: Cascade, onDelete: Restrict, map: "leaderboard_season_id_fkey")
+  category  Category  @relation(fields: [categoryId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+
+  @@map("leaderboard")
+}
+
+/// An idea or request a user sent from the app.
+model FeatureRequest {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations (not columns)
+  // Supabase sets ON DELETE only, so ON UPDATE keeps Postgres's default.
+  user User @relation(fields: [userId], references: [id], onUpdate: NoAction, onDelete: Cascade)
+
+  @@map("feature_requests")
 }
