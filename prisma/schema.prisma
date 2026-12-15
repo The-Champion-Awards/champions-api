@@ -127,7 +127,7 @@ model Media {
 /// A movie's details from TMDB.
 model Movie {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tmdbId      String   @map("tmdb_id")
+  tmdbId      String   @unique(map: "movies_tmdb_id_key") @map("tmdb_id")
   title       String
   releaseDate DateTime @map("release_date") @db.Date
   posterPath  String?  @map("poster_path")
