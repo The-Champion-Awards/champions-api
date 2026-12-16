@@ -25,6 +25,7 @@ Node 24 is pinned in `.nvmrc`; run `nvm use` first (the machine default may be o
 - `npm run db:generate`: generate the Prisma client into `src/generated/prisma/` (gitignored); run after `npm install` and after pulling schema changes, or typecheck fails
 - `npm run db:migrate -- --name <change>`: after editing `prisma/schema.prisma`, create a migration in `prisma/migrations/` and apply it to the local database
 - `npm run db:deploy`: apply pending migrations without creating new ones (CI and production)
+- `npm run db:seed`: insert the reference data (years, media types, categories, app config; `src/seed.ts`, copied from Supabase) into an empty database. Run it once per database: on a seeded one it fails and saves nothing. After `prisma migrate reset`, run it yourself (Prisma 7 doesn't). It runs through `tsx`, a devDependency; production will run the compiled `dist/seed-script.js` (decided in Phase 8)
 
 TypeScript is strict ESM (`module: NodeNext`), so relative imports need the `.js` extension, e.g. `import { app } from './app.js'`.
 
