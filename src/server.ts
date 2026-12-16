@@ -9,6 +9,7 @@ let config: Config;
 try {
   config = loadConfig();
 } catch (error) {
+  // eslint-disable-next-line no-console -- no logger yet: it needs valid config
   console.error(error instanceof Error ? error.message : error);
   process.exit(1);
 }
