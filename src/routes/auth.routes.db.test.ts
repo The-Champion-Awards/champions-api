@@ -41,6 +41,15 @@ describe('POST /auth/signup', () => {
     expect(await bcrypt.compare(password, passwordHash)).toBe(true);
   });
 
+  // The shortest password allowed. auth.routes.test.ts checks that 7 is refused.
+  it('accepts a password of exactly 8 characters', async () => {
+    const res = await request(app)
+      .post('/auth/signup')
+      .send({ email: 'ada@example.com', password: 'Passw0r!' });
+
+    expect(res.status).toBe(201);
+  });
+
   it('refuses an email that is already used, even in different case', async () => {
     await request(app)
       .post('/auth/signup')
