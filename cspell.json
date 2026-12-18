@@ -5,6 +5,7 @@
   "ignorePaths": ["package-lock.json"],
   "ignoreRegExpList": ["/\\/Users\\/[^/\\s]+/g"],
   "words": [
+    "bcrypt",
     "createdb",
     "datname",
     "dbgenerated",

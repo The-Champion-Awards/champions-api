@@ -5,8 +5,12 @@ import express, { type Express } from 'express';
 import type { Level, Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 
+import type { PrismaClient } from './generated/prisma/client.js';
 import { errorHandler, notFound } from './middleware/error-handler.js';
+import { createUserRepository } from './repositories/user.repository.js';
+import { createAuthRouter } from './routes/auth.routes.js';
 import { healthRouter } from './routes/health.routes.js';
+import { createAuthService } from './services/auth.service.js';
 
 // Incoming IDs come from the client, so only short, plain values are trusted.
 const VALID_REQUEST_ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -48,10 +52,11 @@ export function logLevel(_req: IncomingMessage, res: ServerResponse, err?: Error
  * Builds the Express app without starting a server, so tests can send requests
  * to it directly (Supertest) and `server.ts` stays the only place that listens.
  *
- * The logger is passed in rather than created here, so the app shares the one
- * `server.ts` builds and tests can pass a silent one.
+ * The logger and database client are passed in rather than created here, so the
+ * app shares the ones `server.ts` builds, and tests can pass a silent logger
+ * and the test database.
  */
-export function createApp(logger: Logger): Express {
+export function createApp(logger: Logger, prisma: PrismaClient): Express {
   const app = express();
 
   app.disable('x-powered-by');
@@ -61,7 +66,11 @@ export function createApp(logger: Logger): Express {
   );
   app.use(express.json());
 
+  // Each layer is handed the one below it: repository → service → router.
+  const authService = createAuthService(createUserRepository(prisma));
+
   app.use('/health', healthRouter);
+  app.use('/auth', createAuthRouter(authService));
 
   // Last, so they only run when no route matched or something threw.
   app.use(notFound);

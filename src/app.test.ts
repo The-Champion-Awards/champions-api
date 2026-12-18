@@ -1,17 +1,15 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { pino } from 'pino';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 
-import { createApp, logLevel } from './app.js';
+import { logLevel } from './app.js';
+import { appWithoutDatabase } from './test-helpers/app-without-database.js';
 import { captureLogger } from './test-helpers/capture-logger.js';
-
-const silentLogger = pino({ level: 'silent' });
 
 describe('createApp', () => {
   it('returns 404 JSON for unknown routes, with the same request ID as the header', async () => {
-    const res = await request(createApp(silentLogger)).get('/does-not-exist');
+    const res = await request(appWithoutDatabase()).get('/does-not-exist');
 
     expect(res.status).toBe(404);
     expect(res.body).toEqual({
@@ -24,7 +22,7 @@ describe('createApp', () => {
   });
 
   it('does not advertise Express in response headers', async () => {
-    const res = await request(createApp(silentLogger)).get('/health');
+    const res = await request(appWithoutDatabase()).get('/health');
 
     expect(res.headers['x-powered-by']).toBeUndefined();
   });
@@ -33,7 +31,7 @@ describe('createApp', () => {
     it('logs each request with its method, URL, and status', async () => {
       const { logger, lines } = captureLogger();
 
-      await request(createApp(logger)).get('/health');
+      await request(appWithoutDatabase(logger)).get('/health');
 
       // The log line is written when the response finishes, which can land just
       // after Supertest hands back the response, so wait for it.
@@ -52,7 +50,7 @@ describe('createApp', () => {
     it('hides credential headers in the request log', async () => {
       const { logger, lines } = captureLogger();
 
-      await request(createApp(logger))
+      await request(appWithoutDatabase(logger))
         .get('/health')
         .set('Authorization', 'Bearer secret-token')
         .set('Cookie', 'session=secret-session')
@@ -81,7 +79,7 @@ describe('createApp', () => {
     it('logs client errors at warn level', async () => {
       const { logger, lines } = captureLogger();
 
-      await request(createApp(logger)).get('/does-not-exist');
+      await request(appWithoutDatabase(logger)).get('/does-not-exist');
 
       const line = await vi.waitFor(() => {
         const found = lines.find((l) => l.msg === 'request completed');
@@ -100,7 +98,7 @@ describe('createApp', () => {
     it('generates one, sends it back, and logs it', async () => {
       const { logger, lines } = captureLogger();
 
-      const res = await request(createApp(logger)).get('/health');
+      const res = await request(appWithoutDatabase(logger)).get('/health');
 
       const id = res.headers['x-request-id'];
       expect(id).toMatch(UUID);
@@ -113,7 +111,7 @@ describe('createApp', () => {
     });
 
     it('reuses a valid incoming X-Request-Id', async () => {
-      const res = await request(createApp(silentLogger))
+      const res = await request(appWithoutDatabase())
         .get('/health')
         .set('X-Request-Id', 'lb-trace_42');
 
@@ -123,9 +121,7 @@ describe('createApp', () => {
     it('reuses an incoming X-Request-Id at the 128-character limit', async () => {
       const longest = 'a'.repeat(128);
 
-      const res = await request(createApp(silentLogger))
-        .get('/health')
-        .set('X-Request-Id', longest);
+      const res = await request(appWithoutDatabase()).get('/health').set('X-Request-Id', longest);
 
       expect(res.headers['x-request-id']).toBe(longest);
     });
@@ -137,9 +133,7 @@ describe('createApp', () => {
       // A header sent twice reaches us as one value, joined by Node with ", ".
       ['was sent twice', 'abc, xyz'],
     ])('replaces an incoming X-Request-Id that %s', async (_reason, incoming) => {
-      const res = await request(createApp(silentLogger))
-        .get('/health')
-        .set('X-Request-Id', incoming);
+      const res = await request(appWithoutDatabase()).get('/health').set('X-Request-Id', incoming);
 
       expect(res.headers['x-request-id']).toMatch(UUID);
     });
