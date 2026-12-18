@@ -93,3 +93,9 @@ Routes throw `HttpError` for errors meant for the client; Express's own client e
 The client calls 13 Supabase RPCs, Postgres functions that hold logic such as saving a list or deleting an account. Each becomes a TypeScript service function that queries through Prisma, so the logic lives in `src/` next to the routes that use it, is tested with Vitest like any other code, and is typed against the schema. The exception is work that crunches many rows, like ranking every user for the leaderboard: that stays as hand-written SQL run through Prisma's raw SQL support, so Postgres does it in one pass instead of the app loading every row. The question for each RPC is whether it is mostly rules (TypeScript) or mostly aggregation (SQL).
 
 Keeping all 13 as SQL functions called from the API was the alternative: less to rewrite, but the logic would stay in the database, out of sight of the code that depends on it, and harder to test and debug.
+
+### 10. Passwords: bcrypt, cost 12, 8 characters to 72 bytes
+
+Sign-up stores a bcrypt hash, never the password. Cost 12 makes each guess slow for someone with a leaked database, without a delay a user would notice. Passwords need a lowercase letter, an uppercase letter, a number, and a special character, as the Flutter app already requires, and at least 8 characters. Anything over 72 bytes is refused, because bcrypt ignores the rest without saying so.
+
+Sign-up answers `409 email_taken` for an email already in use. That does let someone check whether an address has an account, but hiding it would mean confirming every sign-up by email; rate limiting on the auth routes will slow down bulk checks.
