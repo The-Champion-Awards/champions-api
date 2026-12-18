@@ -19,6 +19,11 @@ export default defineConfig(
       },
     },
   },
+  // Log through pino (src/logger.ts), not console, so logs are structured.
+  // A warning, not an error: it shows in the editor and lint output without
+  // failing CI. Where console is intended, mark the line with
+  // `// eslint-disable-next-line no-console -- <why>`.
+  { rules: { 'no-console': 'warn' } },
   // Config files at the repo root are plain JS, outside tsconfig
   { files: ['*.js'], extends: [tseslint.configs.disableTypeChecked] },
   // Must be last: turns off rules that conflict with Prettier
